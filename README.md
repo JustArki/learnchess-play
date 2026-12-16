@@ -2,8 +2,8 @@
 
 A small chess engine that taught itself chess by self-play. This page lets you play it in the browser; nothing runs on a server.
 
-**Update the engine:** replace `champion.bin` (keep the name; drag and drop on GitHub works). Players get it on their next reload.
+**After training:** run `./make_site.sh` in the main learnchess project. It refreshes three files here: `champion.bin` (the engine's brain), `stats.json` (the Statistics page) and `engine.wasm` (the engine itself). Commit and push them, or drag them into GitHub's upload page. Players get them on their next reload.
 
-**Rebuild `engine.wasm`:** only needed after changes to the network shape or the search code. Run `./make_site.sh` in the main learnchess project; it rebuilds `engine.wasm` and copies the current `champion.bin` here.
+Uploading only `champion.bin` also works, but the statistics will be out of date.
 
 Pieces by Colin Burnett, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces).

@@ -10,13 +10,13 @@
   color-scheme: light dark;
   --bg: #f6f4ef; --fg: #2b2a28; --muted: #6b675f; --line: #d9d5cb;
   --sq-l: #ebe7dc; --sq-d: #b4ae9d; --accent: #4f6f5a;
-  --last: rgba(79,111,90,.28); --sel: rgba(79,111,90,.5);
+  --last: rgba(79,111,90,.28); --sel: rgba(79,111,90,.5); --chk: rgba(190,60,50,.42);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #1b1c1e; --fg: #e4e2dd; --muted: #9a9892; --line: #38393b;
     --sq-l: #8b9096; --sq-d: #62676d; --accent: #9dbba8;
-    --last: rgba(157,187,168,.3); --sel: rgba(157,187,168,.5);
+    --last: rgba(157,187,168,.3); --sel: rgba(157,187,168,.5); --chk: rgba(225,95,85,.5);
   }
 }
 * { box-sizing: border-box; }
@@ -25,60 +25,96 @@ body {
   font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100vh; min-height: 100dvh;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 14px 16px; overflow-x: hidden;
+  padding: 10px 12px; overflow-x: hidden;
 }
+header { display: flex; gap: 18px; align-items: baseline; }
 h1 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .12em; }
-main { flex: 1; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+header a { color: var(--muted); font-size: 13px; text-decoration: none; }
+header a:hover { color: var(--fg); text-decoration: underline; }
+main { flex: 1; display: flex; align-items: center; justify-content: center; max-width: 100%; }
+.game {
+  --side: 240px; --b: min(calc(100vw - 24px), calc(100dvh - 330px), 720px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+}
 #board {
-  --b: min(calc(100vw - 32px), calc(100vh - 190px), 720px);
-  --b: min(calc(100vw - 32px), calc(100dvh - 190px), 720px);
   width: var(--b); height: var(--b);
   display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
   border-radius: 3px; overflow: hidden;
 }
+.side { width: var(--b); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .sq {
   position: relative; padding: 0; border: 0; border-radius: 0; background: var(--sq-l);
   font: inherit; color: inherit; cursor: pointer; min-width: 0; min-height: 0;
 }
 .sq.d { background: var(--sq-d); }
+.sq.mv { touch-action: none; cursor: grab; }
 .sq img { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; }
 .sq.last::before, .sq.sel::before { content: ""; position: absolute; inset: 0; background: var(--last); }
 .sq.sel::before { background: var(--sel); }
+.sq.chk { box-shadow: inset 0 0 0 100vmax var(--chk); }
 .sq.go::after { content: ""; position: absolute; left: 38%; top: 38%; width: 24%; height: 24%; border-radius: 50%; background: var(--accent); opacity: .7; }
 .sq.go.cap::after { inset: 6%; width: auto; height: auto; background: none; border: 3px solid var(--accent); opacity: .7; }
+.co { position: absolute; font: normal 600 clamp(8px, calc(var(--b) / 50), 12px)/1 system-ui, sans-serif; opacity: .75; pointer-events: none; }
+.co.r { left: 3px; top: 3px; } .co.f { right: 3px; bottom: 3px; }
+.sq .co { color: var(--sq-d); } .sq.d .co { color: var(--sq-l); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sq:focus-visible { outline-offset: -3px; }
 #status { margin: 0; min-height: 1.4em; text-align: center; }
-.row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--muted); }
+#moves { margin: 0; padding: 0; list-style: none; counter-reset: n; display: flex; overflow-x: auto; height: 34px; align-items: center; font-variant-numeric: tabular-nums; scrollbar-width: thin; }
+#moves li { counter-increment: n; white-space: nowrap; margin-right: 14px; }
+#moves li::before { content: counter(n) ". "; color: var(--muted); }
+.row { display: flex; gap: 0 18px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--muted); }
 .row button, .row select {
   font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 1px solid transparent;
-  padding: 4px 0; cursor: pointer; border-radius: 0;
+  min-height: 40px; padding: 0 2px; cursor: pointer; border-radius: 0;
 }
-.row button:hover, .row select:hover { color: var(--fg); }
+.row button:hover:not(:disabled), .row select:hover { color: var(--fg); }
 .row button[aria-pressed=true] { color: var(--fg); border-bottom-color: var(--accent); }
+.row button:disabled { opacity: .4; cursor: default; }
 .row select { color: var(--fg); }
-footer { margin: 0; max-width: 560px; text-align: center; font-size: 12px; color: var(--muted); }
-footer a { color: inherit; }
+footer { margin: 0; max-width: 760px; text-align: center; font-size: 12px; color: var(--muted); }
+footer a { color: inherit; white-space: nowrap; }
 dialog { border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); padding: 16px; }
 dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog form { display: flex; gap: 8px; }
 dialog button { display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 12px; color: var(--fg); background: var(--sq-l); border: 0; padding: 6px 8px; cursor: pointer; }
 dialog button img { width: 52px; height: 52px; }
-@media (max-height: 560px) { footer { display: none; } }
+@media (min-aspect-ratio: 5/4) {
+  .game { --b: min(calc(100dvh - 150px), calc(100vw - var(--side) - 52px), 780px); flex-direction: row; align-items: stretch; gap: 28px; }
+  .side { width: var(--side); height: var(--b); gap: 10px; }
+  #status { text-align: left; }
+  #moves { display: block; flex: 1; height: auto; min-height: 0; overflow-y: auto; align-content: start; }
+  #moves li { margin: 0 0 2px; }
+  .row { justify-content: flex-start; }
+}
+@media (max-height: 560px) {
+  footer { display: none; }
+  body { padding: 6px 12px; }
+  .game { --b: min(calc(100vw - 24px), calc(100dvh - 300px), 720px); }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 5/4) { .game { --b: min(calc(100dvh - 64px), calc(100vw - var(--side) - 52px)); } }
 </style>
 </head>
 <body>
-<h1>learnchess</h1>
+<header><h1>learnchess</h1><a href="stats.html">Statistics</a></header>
 <main>
-  <div id="board" role="group" aria-label="Chess board"></div>
-  <p id="status" aria-live="polite">Loading engine…</p>
-  <div class="row">
-    <button id="w" aria-pressed="true">Play White</button>
-    <button id="b" aria-pressed="false">Play Black</button>
-    <label>Strength <select id="lvl">
-      <option value="3">Casual</option><option value="4" selected>Normal</option>
-      <option value="5">Strong</option><option value="6">Max</option>
-    </select></label>
+  <div class="game">
+    <div id="board" role="group" aria-label="Chess board"></div>
+    <div class="side">
+      <p id="status" aria-live="polite">Loading engine…</p>
+      <ol id="moves" aria-label="Moves"></ol>
+      <div class="row">
+        <button id="w" aria-pressed="true">Play White</button>
+        <button id="b" aria-pressed="false">Play Black</button>
+      </div>
+      <div class="row">
+        <label>Strength <select id="lvl">
+          <option value="3">Casual</option><option value="4" selected>Normal</option>
+          <option value="5">Strong</option><option value="6">Max</option>
+        </select></label>
+        <button id="undo" disabled>Take back</button>
+      </div>
+    </div>
   </div>
 </main>
 <footer>It taught itself chess by self-play and runs in your browser. Pieces by Colin Burnett, <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</footer>
@@ -95,22 +131,57 @@ const NAMES = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: '
 const DRAWS = ['Draw.', 'Draw by stalemate.', 'Draw by the fifty-move rule.', 'Draw by repetition.', 'Draw by insufficient material.'];
 const $ = id => document.getElementById(id);
 const boardEl = $('board'), statusEl = $('status'), promoEl = $('promo');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let E = null, white = true, sel = null, busy = false, gen = 0;
+let worker = null, fatal = '', hist = [], anim = null, shown = -1, sanBuf = 0, minLvl = 9, recorded = false;
+let drag = null, dragged = false;
 const cells = [];
 for (let k = 0; k < 64; k++) {
   const b = document.createElement('button');
   b.className = 'sq'; b.appendChild(document.createElement('img')).alt = '';
+  for (const c of ['r', 'f']) { const i = b.appendChild(document.createElement('i')); i.className = 'co ' + c; i.setAttribute('aria-hidden', 'true'); }
   b.onclick = () => click(cells[k].sq);
+  b.onpointerdown = e => pdown(e, k);
+  b.onpointermove = pmove; b.onpointerup = pup; b.onpointercancel = pup;
   cells.push(Object.assign(b, { sq: 0 }));
   boardEl.appendChild(b);
 }
-for (const [id, c] of [['pq', 'Q'], ['pr', 'R'], ['pb', 'B'], ['pn', 'N']]) $(id).src = 'pieces/' + (white ? 'w' : 'b') + c + '.svg';
+const setPromoImgs = () => { for (const [id, c] of [['pq', 'Q'], ['pr', 'R'], ['pb', 'B'], ['pn', 'N']]) $(id).src = 'pieces/' + (white ? 'w' : 'b') + c + '.svg'; };
+setPromoImgs();
 
 function text(s) { if (statusEl.textContent !== s) statusEl.textContent = s; }
+
+function slide(f, t) {
+  const a = cells.find(c => c.sq === f), b = cells.find(c => c.sq === t);
+  const A = a.getBoundingClientRect(), B = b.getBoundingClientRect();
+  b.style.zIndex = 2;
+  b.firstChild.animate([{ transform: `translate(${A.left - B.left}px,${A.top - B.top}px)` }, { transform: 'none' }], { duration: 150, easing: 'ease-out' }).finished.then(() => b.style.zIndex = '', () => b.style.zIndex = '');
+}
+
+function moveList() {
+  const n = E.lc_move_count(); if (n === shown) return; shown = n;
+  const names = [], ol = $('moves'); ol.textContent = '';
+  for (let i = 0; i < n; i++) { const len = E.lc_move_san(i, sanBuf, 32); names.push(new TextDecoder().decode(new Uint8Array(E.memory.buffer, sanBuf, Math.max(len, 0)))); }
+  for (let i = 0; i < n; i += 2) ol.appendChild(document.createElement('li')).textContent = names.slice(i, i + 2).join(' ');
+  ol.scrollTop = ol.scrollHeight; ol.scrollLeft = ol.scrollWidth; // not scrollIntoView, which would scroll the page
+}
+
+function record(s) {
+  try {
+    let r; try { r = JSON.parse(localStorage.getItem('learnchess-record')); } catch (e) {}
+    if (!r || typeof r !== 'object' || Array.isArray(r)) r = {};
+    const k = String(minLvl > 6 ? $('lvl').value : minLvl);
+    const a = Array.isArray(r[k]) && r[k].length === 3 ? r[k].map(x => +x || 0) : [0, 0, 0];
+    a[s === 3 ? 1 : (s === 1) === white ? 0 : 2]++; r[k] = a;
+    localStorage.setItem('learnchess-record', JSON.stringify(r));
+  } catch (e) {}
+}
 
 function render() {
   if (!E) return;
   const last = E.last_move(), lf = last & 63, lt = (last >> 6) & 63;
+  const s = E.status(), stm = E.side_to_move(), mine = (stm === 0) === white, canMove = s === 0 && mine && !busy && !fatal;
+  const kingCh = E.in_check() ? (stm === 0 ? 'K' : 'k') : '';
   const targets = new Set();
   if (sel !== null) for (let t = 0; t < 64; t++) if (E.is_legal(sel, t)) targets.add(t);
   for (let k = 0; k < 64; k++) {
@@ -119,54 +190,112 @@ function render() {
     const col = ch === ch.toUpperCase() ? 'w' : 'b', up = ch.toUpperCase();
     el.sq = sq;
     el.className = 'sq' + ((r + c) & 1 ? ' d' : '') + (last >= 0 && (sq === lf || sq === lt) ? ' last' : '') +
-      (sq === sel ? ' sel' : '') + (targets.has(sq) ? ' go' + (has ? ' cap' : '') : '');
+      (sq === sel ? ' sel' : '') + (targets.has(sq) ? ' go' + (has ? ' cap' : '') : '') +
+      (ch === kingCh ? ' chk' : '') + (canMove && has && (col === 'w') === white ? ' mv' : '');
+    el.children[1].textContent = c === 0 ? (sq >> 3) + 1 : '';
+    el.children[2].textContent = r === 7 ? 'abcdefgh'[sq & 7] : '';
     const img = el.firstChild, src = has ? 'pieces/' + col + up + '.svg' : '';
     if (img.getAttribute('src') !== src) src ? img.setAttribute('src', src) : img.removeAttribute('src');
     img.style.display = has ? '' : 'none';
     el.setAttribute('aria-label', 'abcdefgh'[sq & 7] + ((sq >> 3) + 1) + ', ' + (has ? (col === 'w' ? 'white ' : 'black ') + NAMES[up] : 'empty'));
   }
-  const s = E.status(), mine = (E.side_to_move() === 0) === white;
-  if (s === 0) text(busy ? 'Thinking…' : mine ? 'Your move' + (E.in_check() ? ', you are in check' : '') : '');
+  if (anim) { for (const [f, t] of anim) slide(f, t); anim = null; }
+  moveList();
+  $('undo').disabled = !canMove || E.lc_move_count() < (white ? 2 : 3);
+  if (s !== 0 && !recorded) { recorded = true; record(s); }
+  if (fatal) text(fatal);
+  else if (s === 0) text(busy ? 'Thinking…' : mine ? 'Your move' + (E.in_check() ? ', you are in check' : '') : '');
   else if (s === 3) text(DRAWS[E.lc_draw_reason()] || DRAWS[0]);
   else text('Checkmate. ' + ((s === 1) === white ? 'You win.' : 'You lose.'));
 }
 
 function engineTurn() {
-  if (E.status() !== 0) return render();
+  if (E.status() !== 0 || fatal) return render();
   busy = true; render();
-  const g = gen, depth = +$('lvl').value;
-  // shortcut: search blocks the page, move it to a Web Worker if it feels slow on phones
-  setTimeout(() => { if (g !== gen) return; E.engine_go(depth); busy = false; render(); }, 50);
+  const depth = +$('lvl').value; minLvl = Math.min(minLvl, depth);
+  worker.postMessage({ gen, depth, moves: hist.slice() });
 }
 
-function play(from, to, promo) {
+function stop(msg) { fatal = msg; busy = false; render(); }
+function onReply({ data: d }) {
+  if (d.error) return stop('The engine stopped (' + d.error + '). Try reloading.');
+  if (d.gen !== gen) return; // reply to a game that was abandoned
+  busy = false;
+  if (d.move < 0 || !apply(d.move & 63, (d.move >> 6) & 63, d.move >> 12, true)) return stop('The engine returned a move that does not fit this game. Try reloading.');
+  render();
+}
+
+function apply(from, to, promo, animate) {
+  const ch = String.fromCharCode(E.board_char(from));
+  if (!E.do_move(from, to, promo)) return false;
+  hist.push(E.last_move());
+  if (animate && !reduce.matches) {
+    anim = [[from, to]];
+    if ((ch === 'K' || ch === 'k') && Math.abs(to - from) === 2) anim.push(to > from ? [from + 3, from + 1] : [from - 4, from - 1]);
+  }
+  return true;
+}
+
+function play(from, to, promo, animate) {
   sel = null;
-  if (E.do_move(from, to, promo)) engineTurn(); else render();
+  if (apply(from, to, promo, animate)) engineTurn(); else render();
+}
+
+function tryMove(from, to, animate) {
+  if (!E.is_legal(from, to)) return false;
+  if (!E.needs_promo(from, to)) { play(from, to, 0, animate); return true; }
+  promoEl.onclose = () => { +promoEl.returnValue ? play(from, to, +promoEl.returnValue, animate) : (sel = null, render()); };
+  promoEl.returnValue = ''; promoEl.showModal(); return true;
 }
 
 function click(sq) {
-  if (!E || busy || E.status() !== 0 || (E.side_to_move() === 0) !== white) return;
-  if (sel !== null && E.is_legal(sel, sq)) {
-    if (!E.needs_promo(sel, sq)) return play(sel, sq, 0);
-    const from = sel;
-    promoEl.onclose = () => { +promoEl.returnValue ? play(from, sq, +promoEl.returnValue) : (sel = null, render()); };
-    promoEl.returnValue = ''; promoEl.showModal(); return;
-  }
+  if (dragged) { dragged = false; return; } // the drag already handled this gesture
+  if (!E || busy || fatal || E.status() !== 0 || (E.side_to_move() === 0) !== white) return;
+  if (sel !== null && tryMove(sel, sq, true)) return;
   const ch = String.fromCharCode(E.board_char(sq));
   sel = ch !== '.' && (ch === ch.toUpperCase()) === white && sq !== sel ? sq : null;
   render();
 }
 
+function pdown(e, k) {
+  dragged = false; drag = null;
+  if (e.button > 0 || !cells[k].classList.contains('mv')) return;
+  cells[k].setPointerCapture(e.pointerId);
+  drag = { k, sq: cells[k].sq, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+}
+function pmove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y, el = cells[drag.k];
+  if (!drag.on) {
+    if (Math.hypot(dx, dy) < 5) return;
+    drag.on = true; sel = drag.sq; render(); el.style.zIndex = 3;
+  }
+  el.firstChild.style.transform = `translate(${dx}px,${dy}px) scale(1.08)`;
+}
+function pup(e) {
+  const d = drag; drag = null;
+  if (!d || !d.on) return;
+  dragged = true;
+  const el = cells[d.k]; el.firstChild.style.transform = ''; el.style.zIndex = '';
+  const B = boardEl.getBoundingClientRect(), c = Math.floor((e.clientX - B.left) / B.width * 8), r = Math.floor((e.clientY - B.top) / B.height * 8);
+  const to = c >= 0 && c < 8 && r >= 0 && r < 8 && e.type === 'pointerup' ? cells[r * 8 + c].sq : -1;
+  if (to === d.sq || to < 0 || !tryMove(d.sq, to, false)) render();
+}
+
 function newGame(asWhite) {
-  if (!E) return;
-  gen++; busy = false; sel = null; white = asWhite;
+  if (!E || fatal) return;
+  gen++; busy = false; sel = null; white = asWhite; hist = []; shown = -1; minLvl = 9; recorded = false;
   $('w').setAttribute('aria-pressed', asWhite); $('b').setAttribute('aria-pressed', !asWhite);
-  for (const [id, c] of [['pq', 'Q'], ['pr', 'R'], ['pb', 'B'], ['pn', 'N']]) $(id).src = 'pieces/' + (white ? 'w' : 'b') + c + '.svg';
+  setPromoImgs();
   E.new_game();
   asWhite ? render() : engineTurn();
 }
 $('w').onclick = () => newGame(true);
 $('b').onclick = () => newGame(false);
+$('undo').onclick = () => { // back to the human's previous turn: two plies
+  if ($('undo').disabled) return;
+  E.lc_undo(); E.lc_undo(); hist.length = Math.max(0, hist.length - 2); sel = null; render();
+};
 
 async function get(url) {
   const r = await fetch(url, { cache: 'no-cache' });
@@ -175,11 +304,17 @@ async function get(url) {
 }
 (async () => {
   try {
-    const [wasm, w] = await Promise.all([get('engine.wasm'), get('champion.bin').then(b => new Uint8Array(b))]);
+    const [wasm, w] = await Promise.all([get('engine.wasm'), get('champion.bin')]);
     E = (await WebAssembly.instantiate(wasm, {})).instance.exports;
-    const p = E.memory.grow(Math.ceil(w.length / 65536)) * 65536;
-    new Uint8Array(E.memory.buffer).set(w, p);
-    if (E.lc_init(p, w.length) !== 0) { E = null; return text('The weights file (champion.bin) does not match this engine build. Rebuild engine.wasm with make_site.sh.'); }
+    const wb = new Uint8Array(w), p = E.memory.grow(Math.ceil(wb.length / 65536)) * 65536;
+    new Uint8Array(E.memory.buffer).set(wb, p);
+    if (E.lc_init(p, wb.length) !== 0) { E = null; return text('The weights file (champion.bin) does not match this engine build. Rebuild engine.wasm with make_site.sh.'); }
+    sanBuf = E.memory.grow(1) * 65536;
+    worker = new Worker('worker.js');
+    worker.onmessage = onReply;
+    worker.onerror = e => { e.preventDefault(); stop('Could not start the engine (' + (e.message || 'worker.js failed to load') + '). Try reloading.'); };
+    worker.onmessageerror = () => stop('The engine stopped. Try reloading.');
+    worker.postMessage({ wasm, w });
   } catch (e) {
     E = null; return text('Could not load the engine (' + e.message + '). Try reloading.');
   }

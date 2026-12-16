@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics - learnchess</title>
+<meta name="description" content="Your record against the learnchess engine, and how the engine has improved.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4ef; --fg: #2b2a28; --muted: #6b675f; --line: #d9d5cb; --accent: #4f6f5a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1b1c1e; --fg: #e4e2dd; --muted: #9a9892; --line: #38393b; --accent: #9dbba8; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 14px 16px 48px; overflow-x: hidden; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { display: flex; justify-content: space-between; align-items: baseline; max-width: 640px; margin: 0 auto; }
+.mark { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .12em; }
+a { color: var(--muted); text-underline-offset: 3px; }
+a:hover { color: var(--fg); }
+main { max-width: 640px; margin: 48px auto 0; }
+h2 { font-size: 15px; font-weight: 500; letter-spacing: .12em; margin: 56px 0 16px; }
+section:first-child h2 { margin-top: 0; }
+p { margin: 0 0 16px; }
+.muted { color: var(--muted); }
+table { border-collapse: collapse; width: 100%; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+th:first-child, td:first-child { text-align: left; }
+thead th, tfoot th, tfoot td { color: var(--muted); }
+tfoot td, tfoot th { border-bottom: 0; }
+button { font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 1px solid var(--line); padding: 4px 0; cursor: pointer; border-radius: 0; }
+button:hover { color: var(--fg); }
+dl { margin: 0 0 24px; }
+dl div { padding: 10px 0; border-bottom: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; font-size: 20px; font-variant-numeric: tabular-nums; }
+dd.note { font-size: 13px; }
+#chart { position: relative; margin: 24px 0 8px; }
+#chart svg { display: block; width: 100%; overflow: visible; }
+#chart text { fill: var(--muted); font-size: 12px; }
+#chart .grid { stroke: var(--line); }
+#chart .ln { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+#chart circle.pt { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
+#chart circle.hit { fill: transparent; cursor: pointer; }
+#chart circle.hit:focus-visible { outline: none; stroke: var(--fg); stroke-width: 2; }
+#tip { position: absolute; pointer-events: none; background: var(--bg); color: var(--fg); border: 1px solid var(--line); padding: 4px 8px; font-size: 13px; white-space: nowrap; transform: translate(-50%, -100%); }
+#tip[hidden] { display: none; }
+summary { cursor: pointer; color: var(--muted); }
+details table { margin-top: 12px; }
+</style>
+</head>
+<body>
+<header><h1 class="mark">learnchess</h1><a href="index.html">Play</a></header>
+<main>
+  <section aria-labelledby="h-you">
+    <h2 id="h-you">Your games</h2>
+    <div id="record"></div>
+  </section>
+  <section aria-labelledby="h-eng">
+    <h2 id="h-eng">The engine</h2>
+    <div id="engine"><p class="muted">Loading…</p></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('en-US');
+const NAMES = {3: 'Casual', 4: 'Normal', 5: 'Strong', 6: 'Max'};
+function h(tag, text, kids = []) { const e = document.createElement(tag); if (text != null) e.textContent = text; kids.forEach(k => e.append(k)); return e; }
+const ok = n => Number.isSafeInteger(n) && n >= 0;
+
+// ---- Your games ----
+function readRecord() {
+  let o; try { o = JSON.parse(localStorage.getItem('learnchess-record')); } catch { return {}; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+  const out = {};
+  for (const k of Object.keys(NAMES)) { const v = o[k]; if (Array.isArray(v) && v.length === 3 && v.every(ok)) out[k] = v; }
+  return out;
+}
+function showRecord() {
+  const box = $('record'), rec = readRecord(), keys = Object.keys(rec).filter(k => rec[k].some(x => x));
+  box.replaceChildren();
+  if (!keys.length) { box.append(h('p', 'You have not finished a game here yet.'), h('p', 'Your record is kept only in this browser.')); return; }
+  const tot = [0, 0, 0];
+  const body = h('tbody', null, keys.map(k => { rec[k].forEach((x, i) => tot[i] += x); return h('tr', null, [h('th', NAMES[k]), ...rec[k].map(x => h('td', fmt(x)))]); }));
+  const head = h('thead', null, [h('tr', null, ['Strength', 'Won', 'Drawn', 'Lost'].map(t => h('th', t)))]);
+  head.querySelectorAll('th').forEach(t => t.scope = 'col'); body.querySelectorAll('th').forEach(t => t.scope = 'row');
+  const foot = h('tfoot', null, [h('tr', null, [h('th', 'Total'), ...tot.map(x => h('td', fmt(x)))])]);
+  foot.querySelector('th').scope = 'row';
+  const t = h('table', null, [h('caption', 'Results from your side'), head, body, foot]); t.firstChild.className = 'muted'; t.firstChild.style.cssText = 'text-align:left;padding-bottom:8px';
+  const clear = h('button', 'Clear record'); clear.type = 'button';
+  clear.onclick = () => { if (confirm('Clear your record? This cannot be undone.')) { try { localStorage.removeItem('learnchess-record'); } catch {} showRecord(); } };
+  box.append(t, h('p', 'Your record is kept only in this browser.'), clear);
+}
+showRecord();
+
+// ---- The engine ----
+const M = n => n / 1e6 % 1 ? (n / 1e6).toFixed(1).replace('.0', '') + ' million' : (n / 1e6) + ' million';
+function showEngine(s) {
+  const r = s.rating, p = s.puzzles, box = $('engine');
+  const item = (a, b, note) => { const n = h('dd', note); n.className = 'muted note'; return h('div', null, [h('dt', a), h('dd', b), n]); };
+  const at = n => `Measured at ${M(n)} training games${n < s.selfplay_games ? ', on an older version than the one you play' : ''}.`;
+  const list = h('dl', null, [
+    item('Self-play games', fmt(s.selfplay_games), 'It learned only by playing itself.'),
+    item('Times a new version took over', fmt(s.gates_won), `Out of ${fmt(s.gates_played)} tries. A new version has to score above 55% against the old one.`),
+    item('Rating at full strength', `${r.elo} ± ${r.pm}`, `From ${r.games} games against a strength-limited Stockfish, running on a Mac. The version in your browser looks only 3 to 6 moves ahead, so it plays weaker than this. ${at(r.measured_at_games)}`),
+    item('Puzzles solved at full strength', `${p.solved_pct}%`, `Of ${p.n} Lichess puzzles, at ${p.think_ms / 1000} seconds a move. ${at(p.measured_at_games)}`),
+  ]);
+  const wrap = h('div'); wrap.id = 'chart';
+  const era = s.era_elo, last = era[era.length - 1][0];
+  const cap = h('p', `Saved versions from across training, rated by playing each other. ${last < s.selfplay_games ? `The chart stops at ${M(last)} games; later versions haven't been rated this way yet.` : ''}`);
+  const rows = h('tbody', null, era.map(([g, e]) => h('tr', null, [h('td', fmt(g)), h('td', fmt(e))])));
+  const det = h('details', null, [h('summary', 'Show the numbers'), h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Training games'), h('th', 'Rating')])]), rows])]);
+  det.querySelectorAll('th').forEach(t => t.scope = 'col');
+  box.replaceChildren(list, h('p', 'Rating of saved versions, by training games'), wrap, cap, det);
+  box.children[1].className = 'muted'; box.children[1].style.marginBottom = '0';
+  draw(wrap, era);
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => draw(wrap, era), 100); });
+}
+function draw(wrap, era) {
+  const NS = 'http://www.w3.org/2000/svg', W = wrap.clientWidth || 600, H = 260, L = 44, R = 12, T = 12, B = 32;
+  const el = (n, a, txt) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
+  const xs = era.map(d => d[0]), ys = era.map(d => d[1]);
+  const xmax = Math.max(...xs), lo = Math.floor(Math.min(...ys) / 200) * 200, hi = Math.ceil(Math.max(...ys) / 200) * 200;
+  const X = v => L + (v / xmax) * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'group', 'aria-label': 'Line chart of engine rating against training games. Use Tab to step through points.' });
+  for (let v = lo; v <= hi; v += 200) { svg.append(el('line', { class: 'grid', x1: L, x2: W - R, y1: Y(v), y2: Y(v) }), el('text', { x: L - 8, y: Y(v) + 4, 'text-anchor': 'end' }, v)); }
+  for (let g = 0; g <= xmax; g += 1e7) svg.append(el('text', { x: X(g), y: H - 10, 'text-anchor': g ? 'middle' : 'start' }, g ? g / 1e6 + 'M' : '0'));
+  svg.append(el('polyline', { class: 'ln', points: era.map(([g, e]) => X(g) + ',' + Y(e)).join(' ') }));
+  const tip = h('div'); tip.id = 'tip'; tip.hidden = true;
+  const show = (g, e) => { tip.textContent = `${fmt(g)} games: rating ${e}`; tip.hidden = false; tip.style.left = Math.min(Math.max(X(g), 90), W - 90) + 'px'; tip.style.top = Y(e) - 10 + 'px'; };
+  era.forEach(([g, e]) => {
+    svg.append(el('circle', { class: 'pt', cx: X(g), cy: Y(e), r: 4 }));
+    const hit = el('circle', { class: 'hit', cx: X(g), cy: Y(e), r: 14, tabindex: 0, role: 'img', 'aria-label': `${fmt(g)} training games, rating ${e}` });
+    for (const ev of ['mouseenter', 'focus', 'click']) hit.addEventListener(ev, () => show(g, e));
+    for (const ev of ['mouseleave', 'blur']) hit.addEventListener(ev, () => tip.hidden = true);
+    svg.append(hit);
+  });
+  wrap.replaceChildren(svg, tip);
+}
+fetch('stats.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(showEngine)
+  .catch(() => { $('engine').replaceChildren(h('p', "Sorry, the engine statistics couldn't load. Try again later.")); });
+</script>
+</body>
+</html>
