@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>learnchess</title>
+<meta name="description" content="Play a chess engine that taught itself chess by self-play. It runs entirely in your browser.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4ef; --fg: #2b2a28; --muted: #6b675f; --line: #d9d5cb;
+  --sq-l: #ebe7dc; --sq-d: #b4ae9d; --accent: #4f6f5a;
+  --last: rgba(79,111,90,.28); --sel: rgba(79,111,90,.5);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1c1e; --fg: #e4e2dd; --muted: #9a9892; --line: #38393b;
+    --sq-l: #8b9096; --sq-d: #62676d; --accent: #9dbba8;
+    --last: rgba(157,187,168,.3); --sel: rgba(157,187,168,.5);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body {
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh; min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 14px 16px; overflow-x: hidden;
+}
+h1 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .12em; }
+main { flex: 1; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+#board {
+  --b: min(calc(100vw - 32px), calc(100vh - 190px), 720px);
+  --b: min(calc(100vw - 32px), calc(100dvh - 190px), 720px);
+  width: var(--b); height: var(--b);
+  display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  border-radius: 3px; overflow: hidden;
+}
+.sq {
+  position: relative; padding: 0; border: 0; border-radius: 0; background: var(--sq-l);
+  font: inherit; color: inherit; cursor: pointer; min-width: 0; min-height: 0;
+}
+.sq.d { background: var(--sq-d); }
+.sq img { position: absolute; inset: 6%; width: 88%; height: 88%; pointer-events: none; }
+.sq.last::before, .sq.sel::before { content: ""; position: absolute; inset: 0; background: var(--last); }
+.sq.sel::before { background: var(--sel); }
+.sq.go::after { content: ""; position: absolute; left: 38%; top: 38%; width: 24%; height: 24%; border-radius: 50%; background: var(--accent); opacity: .7; }
+.sq.go.cap::after { inset: 6%; width: auto; height: auto; background: none; border: 3px solid var(--accent); opacity: .7; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sq:focus-visible { outline-offset: -3px; }
+#status { margin: 0; min-height: 1.4em; text-align: center; }
+.row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--muted); }
+.row button, .row select {
+  font: inherit; color: var(--muted); background: none; border: 0; border-bottom: 1px solid transparent;
+  padding: 4px 0; cursor: pointer; border-radius: 0;
+}
+.row button:hover, .row select:hover { color: var(--fg); }
+.row button[aria-pressed=true] { color: var(--fg); border-bottom-color: var(--accent); }
+.row select { color: var(--fg); }
+footer { margin: 0; max-width: 560px; text-align: center; font-size: 12px; color: var(--muted); }
+footer a { color: inherit; }
+dialog { border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); padding: 16px; }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog form { display: flex; gap: 8px; }
+dialog button { display: flex; flex-direction: column; align-items: center; gap: 2px; font: inherit; font-size: 12px; color: var(--fg); background: var(--sq-l); border: 0; padding: 6px 8px; cursor: pointer; }
+dialog button img { width: 52px; height: 52px; }
+@media (max-height: 560px) { footer { display: none; } }
+</style>
+</head>
+<body>
+<h1>learnchess</h1>
+<main>
+  <div id="board" role="group" aria-label="Chess board"></div>
+  <p id="status" aria-live="polite">Loading engine…</p>
+  <div class="row">
+    <button id="w" aria-pressed="true">Play White</button>
+    <button id="b" aria-pressed="false">Play Black</button>
+    <label>Strength <select id="lvl">
+      <option value="3">Casual</option><option value="4" selected>Normal</option>
+      <option value="5">Strong</option><option value="6">Max</option>
+    </select></label>
+  </div>
+</main>
+<footer>It taught itself chess by self-play and runs in your browser. Pieces by Colin Burnett, <a href="https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</footer>
+<dialog id="promo" aria-label="Promote pawn to">
+  <form method="dialog">
+    <button value="1"><img alt="" id="pq">Queen</button>
+    <button value="2"><img alt="" id="pr">Rook</button>
+    <button value="3"><img alt="" id="pb">Bishop</button>
+    <button value="4"><img alt="" id="pn">Knight</button>
+  </form>
+</dialog>
+<script>
+const NAMES = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
+const DRAWS = ['Draw.', 'Draw by stalemate.', 'Draw by the fifty-move rule.', 'Draw by repetition.', 'Draw by insufficient material.'];
+const $ = id => document.getElementById(id);
+const boardEl = $('board'), statusEl = $('status'), promoEl = $('promo');
+let E = null, white = true, sel = null, busy = false, gen = 0;
+const cells = [];
+for (let k = 0; k < 64; k++) {
+  const b = document.createElement('button');
+  b.className = 'sq'; b.appendChild(document.createElement('img')).alt = '';
+  b.onclick = () => click(cells[k].sq);
+  cells.push(Object.assign(b, { sq: 0 }));
+  boardEl.appendChild(b);
+}
+for (const [id, c] of [['pq', 'Q'], ['pr', 'R'], ['pb', 'B'], ['pn', 'N']]) $(id).src = 'pieces/' + (white ? 'w' : 'b') + c + '.svg';
+
+function text(s) { if (statusEl.textContent !== s) statusEl.textContent = s; }
+
+function render() {
+  if (!E) return;
+  const last = E.last_move(), lf = last & 63, lt = (last >> 6) & 63;
+  const targets = new Set();
+  if (sel !== null) for (let t = 0; t < 64; t++) if (E.is_legal(sel, t)) targets.add(t);
+  for (let k = 0; k < 64; k++) {
+    const r = k >> 3, c = k & 7, sq = white ? (7 - r) * 8 + c : r * 8 + (7 - c), el = cells[k];
+    const ch = String.fromCharCode(E.board_char(sq)), has = ch !== '.';
+    const col = ch === ch.toUpperCase() ? 'w' : 'b', up = ch.toUpperCase();
+    el.sq = sq;
+    el.className = 'sq' + ((r + c) & 1 ? ' d' : '') + (last >= 0 && (sq === lf || sq === lt) ? ' last' : '') +
+      (sq === sel ? ' sel' : '') + (targets.has(sq) ? ' go' + (has ? ' cap' : '') : '');
+    const img = el.firstChild, src = has ? 'pieces/' + col + up + '.svg' : '';
+    if (img.getAttribute('src') !== src) src ? img.setAttribute('src', src) : img.removeAttribute('src');
+    img.style.display = has ? '' : 'none';
+    el.setAttribute('aria-label', 'abcdefgh'[sq & 7] + ((sq >> 3) + 1) + ', ' + (has ? (col === 'w' ? 'white ' : 'black ') + NAMES[up] : 'empty'));
+  }
+  const s = E.status(), mine = (E.side_to_move() === 0) === white;
+  if (s === 0) text(busy ? 'Thinking…' : mine ? 'Your move' + (E.in_check() ? ', you are in check' : '') : '');
+  else if (s === 3) text(DRAWS[E.lc_draw_reason()] || DRAWS[0]);
+  else text('Checkmate. ' + ((s === 1) === white ? 'You win.' : 'You lose.'));
+}
+
+function engineTurn() {
+  if (E.status() !== 0) return render();
+  busy = true; render();
+  const g = gen, depth = +$('lvl').value;
+  // shortcut: search blocks the page, move it to a Web Worker if it feels slow on phones
+  setTimeout(() => { if (g !== gen) return; E.engine_go(depth); busy = false; render(); }, 50);
+}
+
+function play(from, to, promo) {
+  sel = null;
+  if (E.do_move(from, to, promo)) engineTurn(); else render();
+}
+
+function click(sq) {
+  if (!E || busy || E.status() !== 0 || (E.side_to_move() === 0) !== white) return;
+  if (sel !== null && E.is_legal(sel, sq)) {
+    if (!E.needs_promo(sel, sq)) return play(sel, sq, 0);
+    const from = sel;
+    promoEl.onclose = () => { +promoEl.returnValue ? play(from, sq, +promoEl.returnValue) : (sel = null, render()); };
+    promoEl.returnValue = ''; promoEl.showModal(); return;
+  }
+  const ch = String.fromCharCode(E.board_char(sq));
+  sel = ch !== '.' && (ch === ch.toUpperCase()) === white && sq !== sel ? sq : null;
+  render();
+}
+
+function newGame(asWhite) {
+  if (!E) return;
+  gen++; busy = false; sel = null; white = asWhite;
+  $('w').setAttribute('aria-pressed', asWhite); $('b').setAttribute('aria-pressed', !asWhite);
+  for (const [id, c] of [['pq', 'Q'], ['pr', 'R'], ['pb', 'B'], ['pn', 'N']]) $(id).src = 'pieces/' + (white ? 'w' : 'b') + c + '.svg';
+  E.new_game();
+  asWhite ? render() : engineTurn();
+}
+$('w').onclick = () => newGame(true);
+$('b').onclick = () => newGame(false);
+
+async function get(url) {
+  const r = await fetch(url, { cache: 'no-cache' });
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  return r.arrayBuffer();
+}
+(async () => {
+  try {
+    const [wasm, w] = await Promise.all([get('engine.wasm'), get('champion.bin').then(b => new Uint8Array(b))]);
+    E = (await WebAssembly.instantiate(wasm, {})).instance.exports;
+    const p = E.memory.grow(Math.ceil(w.length / 65536)) * 65536;
+    new Uint8Array(E.memory.buffer).set(w, p);
+    if (E.lc_init(p, w.length) !== 0) { E = null; return text('The weights file (champion.bin) does not match this engine build. Rebuild engine.wasm with make_site.sh.'); }
+  } catch (e) {
+    E = null; return text('Could not load the engine (' + e.message + '). Try reloading.');
+  }
+  newGame(true);
+})();
+</script>
+</body>
+</html>
